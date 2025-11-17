@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>WeatherMoodBot</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 30px auto;
+            max-width: 420px;
+            background: #f0f8ff;
+            text-align: center;
+            transition: background-color 0.3s ease, color 0.3s ease;
+            color: #333;
+        }
+        body.dark {
+            background-color: #121212;
+            color: #eee;
+        }
+        textarea, input[type="text"] {
+            padding: 10px;
+            width: 100%;
+            max-width: 400px;
+            border: 1.5px solid #ccc;
+            border-radius: 5px;
+            font-size: 1rem;
+            resize: vertical;
+            box-sizing: border-box;
+            transition: border-color 0.3s ease, background-color 0.3s ease, color 0.3s ease;
+        }
+        textarea:focus, input[type="text"]:focus {
+            border-color: #008cba;
+            outline: none;
+            background-color: #e6f7ff;
+            color: #000;
+        }
+        body.dark textarea, 
+        body.dark input[type="text"] {
+            background-color: #333;
+            color: #eee;
+            border-color: #555;
+        }
+        body.dark textarea:focus, 
+        body.dark input[type="text"]:focus {
+            background-color: #444;
+            border-color: #00aaff;
+            color: #fff;
+        }
+        label {
+            font-weight: 600;
+            display: block;
+            margin-bottom: 8px;
+            font-size: 1.1rem;
+        }
+        button {
+            margin-top: 20px;
+            padding: 12px 30px;
+            background: #008cba;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            width: 100%;
+            max-width: 400px;
+        }
+        button:hover {
+            background-color: #005f73;
+        }
+        .result, .history {
+            border-top: 1px solid #ccc;
+            margin-top: 30px;
+            padding-top: 20px;
+            text-align: left;
+            max-width: 420px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .history ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        .history li {
+            margin-bottom: 10px;
+            font-size: 0.95rem;
+            line-height: 1.3;
+        }
+        .dark .result, .dark .history {
+            border-color: #555;
+        }
+        .dark button {
+            background: #00aaff;
+        }
+        .dark button:hover {
+            background: #0081c2;
+        }
+        .full-width-map {
+            width: 100vw;
+            margin-left: calc(-50vw + 50%);
+            box-sizing: border-box;
+        }
+        .full-width-map iframe {
+            width: 100%;
+            height: 450px;
+            border-radius: 0;
+            border: none;
+            display: block;
+        }
+        .full-width-map h3 {
+            max-width: 420px;
+            margin: 0 auto 10px;
+            text-align: center;
+        }
+
+        .input-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .input-row button {
+            width: auto;
+            padding: 10px 14px;
+            font-size: 1rem;
+            margin-top: 0;
+        }
+    </style>
+</head>
+<body>
+    <h2>WeatherMoodBot</h2>
+    <label><input type="checkbox" onchange="document.body.classList.toggle('dark')"> Dark Mode</label>
+
+    <form method="POST" autocomplete="off" novalidate>
+        <label for="mood">Your Mood:</label>
+        <div class="input-row">
+            <textarea id="mood" name="mood" rows="4" placeholder="How are you feeling today?" required style="flex: 1;"></textarea>
+            <button type="button" onclick="startDictation('mood')" title="Speak mood">🎤</button>
+        </div>
+
+        <label for="city">City:</label>
+        <div class="input-row">
+            <input type="text" id="city" name="city" placeholder="Enter your city" required style="flex: 1;" />
+            <button type="button" onclick="startDictation('city')" title="Speak city">🎤</button>
+        </div>
+
+        <button type="submit">Get Suggestion</button>
+    </form>
+
+    <p><strong>Suggestion:</strong> {{ result.suggestion }}</p>
+{% if result.link %}
+    <p><a href="{{ result.link }}" target="_blank">Check it out</a></p>
+{% endif %}
+{% if result.music %}
+    <p>🎵 Music: <a href="{{ result.music[1] }}" target="_blank">{{ result.music[0] }}</a></p>
+{% endif %}
+{% if result.exercise %}
+    <p>💪 Exercise: <a href="{{ result.exercise[1] }}" target="_blank">{{ result.exercise[0] }}</a></p>
+{% endif %}
+{% if result.cafe %}
+    <p>☕ Café: <a href="{{ result.cafe[1] }}" target="_blank">{{ result.cafe[0] }}</a></p>
+{% endif %}
+
+{% if history %}
+        <div class="history" role="region" aria-live="polite" aria-atomic="true">
+            <h4>Recent Suggestions</h4>
+            <ul>
+                {% for h in history %}
+                    <li>{{ h.icon }} {{ h.city }} - {{ h.weather }}, {{ h.temp }}°C — Mood: {{ h.mood }} {{ h.emoji }} — {{ h.suggestion }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+   
+
+    <div class="full-width-map" style="margin-top:40px;">
+        <h3>Live Weather Map</h3>
+        <iframe 
+            src="https://embed.windy.com/embed2.html" 
+            frameborder="0" 
+            allowfullscreen 
+            title="Live Weather Map">
+        </iframe>
+    </div>
+
+    <script>
+        function startDictation(targetId) {
+            if (!('webkitSpeechRecognition' in window)) {
+                alert("Speech recognition not supported in your browser.");
+                return;
+            }
+
+            const recognition = new webkitSpeechRecognition();
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            recognition.onresult = function(event) {
+                const transcript = event.results[0][0].transcript;
+                document.getElementById(targetId).value = transcript;
+            };
+
+            recognition.onerror = function(event) {
+                console.error("Speech recognition error:", event.error);
+            };
+
+            recognition.start();
+        }
+    </script>
+</body>
+</html>
